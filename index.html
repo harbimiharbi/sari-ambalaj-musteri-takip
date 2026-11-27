@@ -45,6 +45,11 @@ th{background:#f7f9fc}
  th,td{padding:7px}
  header h1{font-size:20px}
 }
+
+#statementDialog{width:min(950px,96vw);max-height:90vh;border:0;border-radius:12px;padding:20px;color:#243247}
+#statementDialog::backdrop{background:#172b4d99}
+.statementTable{overflow-x:auto}
+@media print{body>*:not(#statementDialog){display:none!important}#statementDialog{position:static;width:100%;max-width:none;max-height:none;margin:0;padding:0;overflow:visible}#statementDialog::backdrop{display:none}.statementControls{display:none!important}.statementTable{overflow:visible} }
 </style>
 </head>
 <body>
@@ -117,6 +122,15 @@ th{background:#f7f9fc}
 <p class="muted">Kayıtlar bu tarayıcının yerel hafızasında saklanır. Tarayıcı verilerini silmek kayıtları kaybettirebilir.</p>
 </section>
 </main>
+<dialog id="statementDialog">
+<div class="statementControls"><button onclick="document.getElementById('statementDialog').close()">Kapat</button></div>
+<h2>SARI AMBALAJ — Cari Hesap Ekstresi</h2>
+<h3 id="statementName"></h3>
+<div class="grid statementControls"><div><label>Başlangıç tarihi</label><input type="date" id="statementStart" onchange="renderStatement()"></div><div><label>Bitiş tarihi</label><input type="date" id="statementEnd" onchange="renderStatement()"></div></div>
+<p id="statementPeriod"></p><div id="statementSummary"></div>
+<div class="statementTable"><table><thead><tr><th>Tarih</th><th>Açıklama</th><th>Satış (Borç)</th><th>Tahsilat</th><th>Bakiye</th></tr></thead><tbody id="statementRows"></tbody></table></div>
+<div class="actions statementControls"><button class="dark" onclick="window.print()">PDF / Yazdır</button><button class="green" onclick="shareStatement()">WhatsApp Paylaş</button></div>
+</dialog>
 
 <script>
 const KEY="sariAmbalajCRM_v1";
@@ -217,6 +231,7 @@ function render(){
  <button onclick="editCustomer('${c.id}')">Düzenle</button>
  <button class="red" onclick="deleteCustomer('${c.id}')">Sil</button>
  <button class="green" onclick="selectCustomer('${c.id}')">İşlem Ekle</button>
+ <button class="dark" onclick="openStatement('${c.id}')">Hesap Ekstresi</button>
  </div></div>`;
  }).join(""):'<p class="muted">Henüz müşteri kaydı yok.</p>';
  const select=document.getElementById("transactionCustomer");
@@ -270,6 +285,43 @@ function restore(event){
  reader.readAsText(file);
  event.target.value="";
 }
+
+let statementId='', statementText='';
+function localDay(value){
+ const d=new Date(value); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+}
+function openStatement(id){
+ statementId=id;
+ document.getElementById('statementStart').value='';
+ document.getElementById('statementEnd').value='';
+ renderStatement(); document.getElementById('statementDialog').showModal();
+}
+function renderStatement(){
+ const c=data.customers.find(x=>x.id===statementId); if(!c)return;
+ const start=document.getElementById('statementStart').value, end=document.getElementById('statementEnd').value;
+ document.getElementById('statementName').textContent=c.name;
+ document.getElementById('statementPeriod').textContent=(start||'İlk kayıt')+' — '+(end||'Son kayıt');
+ const rows=document.getElementById('statementRows'), summary=document.getElementById('statementSummary');
+ if(start&&end&&start>end){rows.innerHTML='';summary.textContent='Başlangıç tarihi bitiş tarihinden sonra olamaz.';statementText='';return;}
+ const tx=data.transactions.filter(t=>t.customerId===statementId).slice().reverse().sort((a,b)=>new Date(a.date)-new Date(b.date));
+ const cents=t=>Math.round(Number(t.amount)*100)*(t.type==='sale'?1:-1);
+ const fmt=n=>money(n/100);
+ const opening=tx.filter(t=>start&&localDay(t.date)<start).reduce((a,t)=>a+cents(t),0);
+ let running=opening,sales=0,payments=0;
+ let lines=[`SARI AMBALAJ - Cari Hesap Ekstresi`,c.name,document.getElementById('statementPeriod').textContent,`Devreden: ${fmt(opening)}`];
+ let html=`<tr><td>—</td><td>Devreden bakiye</td><td>—</td><td>—</td><td>${fmt(opening)}</td></tr>`;
+ for(const t of tx){const day=localDay(t.date);if((start&&day<start)||(end&&day>end))continue;
+ const n=cents(t), sale=t.type==='sale';running+=n;if(sale)sales+=n;else payments-=n;
+ const date=new Date(t.date).toLocaleDateString('tr-TR'), desc=(sale?'Satış':'Tahsilat')+(t.description?' - '+t.description:'');
+ html+=`<tr><td>${date}</td><td>${escapeHTML(desc)}</td><td>${sale?fmt(n):'—'}</td><td>${sale?'—':fmt(-n)}</td><td>${fmt(running)}</td></tr>`;
+ lines.push(`${date} | ${desc} | ${fmt(Math.abs(n))} | Bakiye: ${fmt(running)}`);
+ }
+ rows.innerHTML=html;
+ const totals=`Devreden: ${fmt(opening)} | Satış: ${fmt(sales)} | Tahsilat: ${fmt(payments)} | Dönem sonu bakiye: ${fmt(running)}`;
+ summary.textContent=totals;lines.push(totals);statementText=lines.join('\n');
+}
+function shareStatement(){if(!statementText)return;window.open('https://wa.me/?text='+encodeURIComponent(statementText),'_blank','noopener,noreferrer');}
+
 render();
 </script>
 </body>
