@@ -50,21 +50,21 @@ th{background:#f7f9fc}
 #statementDialog::backdrop{background:#172b4d99}
 .statementTable{overflow-x:auto}
 @media print{body>*:not(#statementDialog){display:none!important}#statementDialog{position:static;width:100%;max-width:none;max-height:none;margin:0;padding:0;overflow:visible}#statementDialog::backdrop{display:none}.statementControls{display:none!important}.statementTable{overflow:visible} }
-</style>
+[data-page][hidden]{display:none!important} #menu{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px} #menu button{margin:0;background:white;border:1px solid #d5dce5;min-height:48px} #menu button.active{background:#172b4d;color:white} .cartline{display:flex;flex-wrap:wrap;align-items:center;gap:8px;justify-content:space-between;border-bottom:1px solid #ddd;padding:8px} @media(max-width:650px){#menu{grid-template-columns:repeat(2,minmax(0,1fr))}} @media print{#menu{display:none!important}}</style>
 </head>
 <body>
 <header>
 <h1>🟡 SARI AMBALAJ</h1>
 <p>Müşteri ve Satış Takip Sistemi</p>
 </header>
-<main>
-<section class="stats">
+<main><nav id="menu" aria-label="Ana menü"><button type="button" onclick="go('home')">Ana Sayfa</button><button type="button" onclick="go('customers')">Müşteriler</button><button type="button" onclick="go('sale')">Yeni Satış</button><button type="button" onclick="go('payment')">Tahsilat</button><button type="button" onclick="go('stock')">Ürün ve Stok</button><button type="button" onclick="go('statement')">Hesap Ekstresi</button><button type="button" onclick="go('history')">İşlem Geçmişi</button><button type="button" onclick="go('backup')">Yedekleme</button></nav>
+<section class="stats" data-page="history" hidden>
 <div class="stat"><small>Toplam Müşteri</small><strong id="count">0</strong></div>
 <div class="stat"><small>Toplam Satış</small><strong id="sales">0 ₺</strong></div>
 <div class="stat"><small>Bekleyen Bakiye</small><strong id="debt">0 ₺</strong></div>
 </section>
 
-<section class="panel">
+<section class="panel" data-page="customers">
 <h2 id="formTitle">➕ Yeni Müşteri Ekle</h2>
 <form id="customerForm">
 <input type="hidden" id="customerId">
@@ -84,13 +84,13 @@ th{background:#f7f9fc}
 <div id="message"></div>
 </section>
 
-<section class="panel">
+<section class="panel" data-page="customers">
 <h2>👥 Müşteri Listesi</h2>
 <input id="search" placeholder="Müşteri adı, telefon veya şehir ara..." oninput="render()">
 <div id="customerList"></div>
 </section>
 
-<section class="panel">
+<section class="panel" data-page="sale">
 <h2>💰 Satış ve Tahsilat Kaydı</h2>
 <label>Müşteri</label>
 <select id="transactionCustomer"><option value="">Müşteri seçin</option></select>
@@ -104,16 +104,16 @@ th{background:#f7f9fc}
 <div><label>Tutar (₺)</label><input id="amount" type="number" min="0.01" step="0.01" placeholder="0.00"></div>
 </div>
 <div id="saleFields"><label>Ürün</label><select id="saleProduct" onchange="saleMode(true)"></select><p id="saleStock" class="muted"></p><div class="grid"><div><label>Miktar</label><input id="saleQty" type="number" min="0.001" step="0.001" oninput="saleMode(false)"></div><div><label>Birim satış fiyatı (₺)</label><input id="salePrice" type="number" min="0.01" step="0.01" oninput="saleMode(false)"></div></div></div>
-<label>Açıklama</label><input id="description" placeholder="Örn. Pet kap siparişi">
+<div id="cartArea"><button type="button" onclick="addCart()">+ Sepete Ekle</button><div id="cartList"></div><p id="cartTotal"></p></div><label>Açıklama</label><input id="description" placeholder="Örn. Pet kap siparişi">
 <button class="dark" onclick="addTransaction()">İşlemi Kaydet</button>
 </section>
 
-<section class="panel">
+<section class="panel" data-page="history">
 <h2>📋 Son İşlemler</h2>
 <div id="transactions"></div>
 </section>
 
-<section class="panel">
+<section class="panel" data-page="backup">
 <h2>💾 Veri Yedekleme</h2>
 <p class="muted">Müşteri ve işlem kayıtlarını JSON dosyası olarak bilgisayarına indirebilirsin. Düzenli yedek almayı unutma.</p>
 <div class="actions">
@@ -123,7 +123,7 @@ th{background:#f7f9fc}
 </div>
 <p class="muted">Kayıtlar bu tarayıcının yerel hafızasında saklanır. Tarayıcı verilerini silmek kayıtları kaybettirebilir.</p>
 </section>
-<section class="panel" id="stockPanel">
+<section class="panel" data-page="stock" id="stockPanel">
 <h2>📦 Ürün ve Stok Yönetimi</h2><p id="stockSummary"></p>
 <form id="productForm"><input type="hidden" id="productId"><div class="grid">
 <div><label>Ürün adı *</label><input id="productName" required></div><div><label>Ürün kodu</label><input id="productCode"></div>
@@ -133,8 +133,8 @@ th{background:#f7f9fc}
 <button class="dark">Ürünü Kaydet</button><button type="button" onclick="resetProduct()">Temizle</button></form>
 <input id="productSearch" placeholder="Ürün adı, kodu veya kategori ara" oninput="renderStock()"><div id="productList"></div>
 <h2 style="margin-top:20px">Stok Giriş / Çıkış</h2><form id="stockForm"><label>Ürün</label><select id="stockProduct" required></select><div class="grid"><div><label>Hareket</label><select id="stockType"><option value="in">Stok girişi</option><option value="out">Stok çıkışı</option></select></div><div><label>Miktar</label><input id="stockQty" type="number" min="0.001" step="0.001" required></div></div><label>Açıklama</label><input id="stockNote"><button class="dark">Stok Hareketini Kaydet</button></form>
-<h2 style="margin-top:20px">Stok Hareketleri</h2><div id="stockHistory"></div><p class="muted">Stok hareketleri cari satışlardan bağımsızdır. Satış kaydı stoktan otomatik düşmez.</p></section>
-</main>
+<h2 style="margin-top:20px">Stok Hareketleri</h2><div id="stockHistory"></div><p class="muted">Stoklu satışlarda ürünler otomatik düşer. Manuel çıkış yalnızca satış dışı hareketler içindir.</p></section>
+<section class="panel" data-page="statement"><h2>Hesap Ekstresi</h2><label>Müşteri</label><select id="statementPicker"></select><button class="dark" onclick="if(el('statementPicker').value)openStatement(el('statementPicker').value)">Ekstre Aç</button></section></main>
 <dialog id="statementDialog">
 <div class="statementControls"><button onclick="document.getElementById('statementDialog').close()">Kapat</button></div>
 <h2>SARI AMBALAJ — Cari Hesap Ekstresi</h2>
@@ -208,9 +208,10 @@ function deleteCustomer(id){
  data.transactions=data.transactions.filter(t=>t.customerId!==id);
  save();
 }
+let cart=[];
 function saleMode(reset){
  const linked=el('transactionType').value==='sale', p=data.products.find(p=>p.id===el('saleProduct').value);
- el('saleFields').hidden=!linked; el('amount').readOnly=linked;
+ el('saleFields').hidden=!linked; el('cartArea').hidden=!linked; el('amount').readOnly=linked;
  if(!linked){if(reset)el('amount').value='';return;}
  if(reset)el('salePrice').value=p?p.price:'';
  el('saleStock').textContent=p?'Mevcut stok: '+qty(p.id)+' '+p.unit:'Ürün seçin';
@@ -218,23 +219,10 @@ function saleMode(reset){
  el('amount').value=Number.isFinite(n)&&n>0?n.toFixed(2):'';
 }
 function refreshSaleProducts(){const sel=el('saleProduct'),prev=sel.value;sel.replaceChildren(new Option('Ürün seçin',''));for(const p of data.products)sel.add(new Option(p.name+' ('+p.unit+')',p.id));sel.value=data.products.some(p=>p.id===prev)?prev:'';saleMode(sel.value!==prev);}
-function addTransaction(){
- const customerId=el('transactionCustomer').value, mode=el('transactionType').value;
- if(!data.customers.some(c=>c.id===customerId)){alert('Müşteri seçin.');return;}
- const id=uid(),date=new Date().toISOString();let description=el('description').value.trim(),amount=Number(el('amount').value),details={};
- if(mode==='sale'){
- const p=data.products.find(p=>p.id===el('saleProduct').value), q=Number(el('saleQty').value), price=Number(el('salePrice').value);
- if(!p||!Number.isFinite(q)||q<=0||Math.abs(q*1000-Math.round(q*1000))>1e-7||!Number.isFinite(price)||price<=0||Math.abs(price*100-Math.round(price*100))>1e-7){alert('Geçerli ürün, miktar ve fiyat girin.');return;}
- if(q>qty(p.id)){alert('Yetersiz stok.');return;}
- amount=Math.round(q*price*100)/100; if(!Number.isFinite(amount)||amount<=0){alert('Geçersiz tutar.');return;}
- details={productId:p.id,quantity:q,unit:p.unit,unitPrice:price,productName:p.name};
- description=p.name+' — '+q+' '+p.unit+' × '+money(price)+(description?' — '+description:'');
- }
- if(!Number.isFinite(amount)||amount<=0){alert('Geçerli tutar girin.');return;}
- data.transactions.unshift({id,customerId,type:mode==='payment'?'payment':'sale',amount,description,date,...details});
- if(details.productId)data.stockMoves.unshift({id:uid(),productId:details.productId,type:'out',qty:details.quantity,note:'Satış: '+description,date,transactionId:id});
- el('amount').value='';el('description').value='';el('saleQty').value='';save();alert('İşlem kaydedildi.');
-}
+function drawCart(){const box=el('cartList');box.replaceChildren();cart.forEach((x,i)=>{const row=document.createElement('div');row.className='cartline';const label=document.createElement('span');label.textContent=x.productName+' — '+x.quantity+' '+x.unit+' × '+money(x.unitPrice)+' = '+money(x.amount);const btn=document.createElement('button');btn.textContent='Kaldır';btn.onclick=()=>{cart.splice(i,1);drawCart();};row.append(label,btn);box.append(row);});el('cartTotal').textContent='Sepet toplamı: '+money(cart.reduce((n,x)=>n+Math.round(x.amount*100),0)/100);}
+function addCart(){const p=data.products.find(p=>p.id===el('saleProduct').value),q=Number(el('saleQty').value),price=Number(el('salePrice').value);if(!p||!Number.isFinite(q)||q<=0||Math.abs(q*1000-Math.round(q*1000))>1e-7||!Number.isFinite(price)||price<=0||Math.abs(price*100-Math.round(price*100))>1e-7){alert('Geçerli ürün, miktar ve fiyat girin.');return;}const amount=Math.round(q*price*100)/100;if(!Number.isFinite(amount)||amount<=0)return;const used=cart.filter(x=>x.productId===p.id).reduce((n,x)=>n+Math.round(x.quantity*1000),0);if(used+Math.round(q*1000)>Math.round(qty(p.id)*1000)){alert('Yetersiz stok.');return;}cart.push({productId:p.id,productName:p.name,quantity:q,unit:p.unit,unitPrice:price,amount});el('saleQty').value='';saleMode(false);drawCart();}
+function addTransaction(){const customerId=el('transactionCustomer').value,mode=el('transactionType').value;if(!data.customers.some(c=>c.id===customerId)){alert('Müşteri seçin.');return;}const id=uid(),date=new Date().toISOString();let description=el('description').value.trim(),amount=Number(el('amount').value),items=[];if(mode==='sale'){if(el('saleQty').value){alert('Girilen ürünü önce sepete ekleyin.');return;}if(!cart.length){alert('Sepete ürün ekleyin.');return;}const needed=new Map();for(const x of cart)needed.set(x.productId,(needed.get(x.productId)||0)+Math.round(x.quantity*1000));for(const [pid,n] of needed){if(!data.products.some(p=>p.id===pid)||n>Math.round(qty(pid)*1000)){alert('Yetersiz stok veya ürün artık mevcut değil.');return;}}items=cart.map(x=>({...x}));amount=items.reduce((n,x)=>n+Math.round(x.amount*100),0)/100;description=items.map(x=>x.productName+' — '+x.quantity+' '+x.unit+' × '+money(x.unitPrice)).join(' | ')+(description?' — '+description:'');}if(!Number.isFinite(amount)||amount<=0){alert('Geçerli tutar girin.');return;}data.transactions.unshift({id,customerId,type:mode==='payment'?'payment':'sale',amount,description,date,...(items.length?{items}:{})});for(const x of items)data.stockMoves.unshift({id:uid(),productId:x.productId,type:'out',qty:x.quantity,note:'Satış: '+x.productName+' — '+x.quantity+' '+x.unit+' × '+money(x.unitPrice),date,transactionId:id});if(mode==='sale')cart=[];el('amount').value='';el('description').value='';el('saleQty').value='';save();drawCart();alert('İşlem kaydedildi.');}
+function go(page){for(const node of document.querySelectorAll('[data-page]'))node.hidden=node.dataset.page!==(page==='payment'?'sale':page);for(const btn of el('menu').querySelectorAll('button'))btn.classList.toggle('active',btn.getAttribute('onclick')===`go('${page}')`);if(page==='sale'||page==='payment'){el('transactionType').value=page==='payment'?'payment':'sale';saleMode(true);}window.scrollTo(0,0);}
 function render(){
  renderStock();
  refreshSaleProducts();
@@ -265,6 +253,7 @@ function render(){
  select.innerHTML='<option value="">Müşteri seçin</option>'+data.customers.map(c=>
  `<option value="${c.id}">${escapeHTML(c.name)}</option>`).join("");
  if(data.customers.some(c=>c.id===selected))select.value=selected;
+ const picker=el("statementPicker"), prior=picker.value;picker.replaceChildren(new Option("Müşteri seçin",""));for(const c of data.customers)picker.add(new Option(c.name,c.id));picker.value=prior;
  document.getElementById("transactions").innerHTML=data.transactions.length?
  data.transactions.slice(0,30).map(t=>{
  const c=data.customers.find(x=>x.id===t.customerId);
@@ -275,6 +264,7 @@ function render(){
  }).join(""):'<p class="muted">Henüz işlem kaydı yok.</p>';
 }
 function selectCustomer(id){
+ go("sale");
  document.getElementById("transactionCustomer").value=id;
  document.getElementById("transactionCustomer").scrollIntoView({behavior:"smooth"});
 }
@@ -361,7 +351,7 @@ function deleteProduct(id){if(data.stockMoves.some(m=>m.productId===id)){alert('
 el('stockForm').addEventListener('submit',e=>{e.preventDefault();stockInit();const productId=el('stockProduct').value,type=el('stockType').value,q=Number(el('stockQty').value);if(!data.products.some(p=>p.id===productId)||!Number.isFinite(q)||q<=0)return;if(type==='out'&&q>qty(productId)){alert('Yetersiz stok.');return;}data.stockMoves.unshift({id:uid(),productId,type,qty:q,note:el('stockNote').value.trim(),date:new Date().toISOString()});el('stockQty').value='';el('stockNote').value='';save();});
 function renderStock(){stockInit();const q=el('productSearch').value.toLocaleLowerCase('tr-TR');const list=el('productList');list.replaceChildren();let stockValue=0,low=0;for(const p of data.products){const n=qty(p.id);stockValue+=n*p.price;if(n<=p.min)low++;if(![p.name,p.code,p.category].join(' ').toLocaleLowerCase('tr-TR').includes(q))continue;const card=document.createElement('div');card.className='customer';card.innerHTML=`<h3>${escapeHTML(p.name)}</h3><div class="muted">${escapeHTML(p.code)} · ${escapeHTML(p.category)}</div><p>Satış: ${money(p.price)}</p><p class="${n<=p.min?'negative':'balance'}">Stok: ${n.toLocaleString('tr-TR')} ${escapeHTML(p.unit)} ${n<=p.min?'— Kritik stok':''}</p>`;for(const [label,fn] of [['Düzenle',()=>editProduct(p.id)],['Sil',()=>deleteProduct(p.id)]]){const b=document.createElement('button');b.textContent=label;b.onclick=fn;card.append(b);}list.append(card);}if(!list.children.length)list.textContent='Ürün bulunamadı.';el('stockSummary').textContent=`Ürün: ${data.products.length} | Stok satış değeri: ${money(stockValue)} | Kritik stok: ${low}`;const sel=el('stockProduct'),prev=sel.value;sel.replaceChildren(new Option('Ürün seçin',''));for(const p of data.products)sel.add(new Option(p.name+' ('+p.unit+')',p.id));if(data.products.some(p=>p.id===prev))sel.value=prev;const hist=el('stockHistory');hist.replaceChildren();for(const m of data.stockMoves){const p=data.products.find(x=>x.id===m.productId);const row=document.createElement('div');row.className='customer';row.textContent=`${new Date(m.date).toLocaleString('tr-TR')} | ${p?.name||'Ürün'} | ${m.type==='in'?'Giriş':'Çıkış'}: ${m.qty} ${p?.unit||''} | ${m.note||''}`;hist.append(row);}if(!hist.children.length)hist.textContent='Henüz stok hareketi yok.';}
 
-render();
+render();drawCart();go("home");
 </script>
 </body>
 </html>
