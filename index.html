@@ -1,0 +1,276 @@
+
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#172b4d">
+<title>Sarı Ambalaj - Müşteri Takip</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f2f5f9;color:#243247;font-family:Arial,sans-serif}
+header{background:#172b4d;color:white;padding:22px}
+header h1{margin:0;font-size:23px}
+header p{margin:7px 0 0;color:#d9e3f2;font-size:13px}
+main{max-width:1100px;margin:22px auto;padding:0 15px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.stat,.panel{background:white;padding:18px;border-radius:12px;box-shadow:0 2px 9px #152b4610}
+.stat small{color:#718096}
+.stat strong{display:block;font-size:23px;margin-top:9px}
+.panel{margin-top:18px}
+h2{font-size:18px;margin:0 0 15px}
+input,textarea,select{width:100%;padding:12px;border:1px solid #d5dce5;border-radius:8px;font-size:14px;margin:6px 0 12px;background:white}
+textarea{min-height:65px;resize:vertical}
+label{font-size:13px;font-weight:bold}
+button{border:0;border-radius:8px;padding:11px 15px;background:#e8ad20;color:#172b4d;font-weight:bold;cursor:pointer;margin:3px}
+button.dark{background:#172b4d;color:white}
+button.red{background:#fee2e2;color:#a52222}
+button.green{background:#d9f5e4;color:#17663a}
+.actions{display:flex;flex-wrap:wrap;gap:5px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.customer{border:1px solid #e2e8f0;border-radius:9px;padding:14px;margin-top:10px}
+.customer h3{margin:0 0 8px}
+.muted{font-size:13px;color:#718096;line-height:1.6}
+.balance{font-weight:bold;color:#17663a}
+.negative{color:#b42318}
+.hidden{display:none}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{text-align:left;padding:10px;border-bottom:1px solid #e5eaf0}
+th{background:#f7f9fc}
+#message{font-size:13px;color:#17663a;margin-top:8px}
+@media(max-width:650px){
+ .stats{grid-template-columns:1fr}
+ .grid{grid-template-columns:1fr}
+ table{font-size:11px}
+ th,td{padding:7px}
+ header h1{font-size:20px}
+}
+</style>
+</head>
+<body>
+<header>
+<h1>🟡 SARI AMBALAJ</h1>
+<p>Müşteri ve Satış Takip Sistemi</p>
+</header>
+<main>
+<section class="stats">
+<div class="stat"><small>Toplam Müşteri</small><strong id="count">0</strong></div>
+<div class="stat"><small>Toplam Satış</small><strong id="sales">0 ₺</strong></div>
+<div class="stat"><small>Bekleyen Bakiye</small><strong id="debt">0 ₺</strong></div>
+</section>
+
+<section class="panel">
+<h2 id="formTitle">➕ Yeni Müşteri Ekle</h2>
+<form id="customerForm">
+<input type="hidden" id="customerId">
+<div class="grid">
+<div><label>Firma / Müşteri Adı *</label><input id="name" required placeholder="Müşteri adı"></div>
+<div><label>Telefon</label><input id="phone" type="tel" placeholder="05XX XXX XX XX"></div>
+<div><label>İl / İlçe</label><input id="city" placeholder="Örn. Isparta"></div>
+<div><label>Yetkili Kişi</label><input id="contact" placeholder="Yetkili adı"></div>
+</div>
+<label>Adres</label><textarea id="address" placeholder="Müşteri adresi"></textarea>
+<label>Notlar</label><textarea id="notes" placeholder="Ürün tercihleri, özel fiyatlar vb."></textarea>
+<div class="actions">
+<button class="dark" type="submit">Müşteriyi Kaydet</button>
+<button type="button" onclick="resetForm()">Temizle</button>
+</div>
+</form>
+<div id="message"></div>
+</section>
+
+<section class="panel">
+<h2>👥 Müşteri Listesi</h2>
+<input id="search" placeholder="Müşteri adı, telefon veya şehir ara..." oninput="render()">
+<div id="customerList"></div>
+</section>
+
+<section class="panel">
+<h2>💰 Satış ve Tahsilat Kaydı</h2>
+<label>Müşteri</label>
+<select id="transactionCustomer"><option value="">Müşteri seçin</option></select>
+<div class="grid">
+<div><label>İşlem Türü</label>
+<select id="transactionType">
+<option value="sale">Satış (Borç)</option>
+<option value="payment">Tahsilat (Ödeme)</option>
+</select></div>
+<div><label>Tutar (₺)</label><input id="amount" type="number" min="0.01" step="0.01" placeholder="0.00"></div>
+</div>
+<label>Açıklama</label><input id="description" placeholder="Örn. Pet kap siparişi">
+<button class="dark" onclick="addTransaction()">İşlemi Kaydet</button>
+</section>
+
+<section class="panel">
+<h2>📋 Son İşlemler</h2>
+<div id="transactions"></div>
+</section>
+
+<section class="panel">
+<h2>💾 Veri Yedekleme</h2>
+<p class="muted">Müşteri ve işlem kayıtlarını JSON dosyası olarak bilgisayarına indirebilirsin. Düzenli yedek almayı unutma.</p>
+<div class="actions">
+<button class="dark" onclick="backup()">Yedek İndir</button>
+<button onclick="document.getElementById('restoreFile').click()">Yedekten Geri Yükle</button>
+<input class="hidden" id="restoreFile" type="file" accept=".json" onchange="restore(event)">
+</div>
+<p class="muted">Kayıtlar bu tarayıcının yerel hafızasında saklanır. Tarayıcı verilerini silmek kayıtları kaybettirebilir.</p>
+</section>
+</main>
+
+<script>
+const KEY="sariAmbalajCRM_v1";
+let data=JSON.parse(localStorage.getItem(KEY)||'{"customers":[],"transactions":[]}');
+
+function save(){
+ localStorage.setItem(KEY,JSON.stringify(data));
+ render();
+}
+function money(n){
+ return Number(n||0).toLocaleString("tr-TR",{style:"currency",currency:"TRY"});
+}
+function balance(id){
+ return data.transactions.filter(t=>t.customerId===id)
+ .reduce((sum,t)=>sum+(t.type==="sale"?Number(t.amount):-Number(t.amount)),0);
+}
+function resetForm(){
+ document.getElementById("customerForm").reset();
+ document.getElementById("customerId").value="";
+ document.getElementById("formTitle").textContent="➕ Yeni Müşteri Ekle";
+}
+document.getElementById("customerForm").addEventListener("submit",function(e){
+ e.preventDefault();
+ const id=document.getElementById("customerId").value;
+const val = key => document.getElementById(key).value.trim();
+const customer={
+ id:id||String(Date.now()),
+ name:val("name"),
+ phone:val("phone"),
+ city:val("city"),
+ contact:val("contact"),
+ address:val("address"),
+ notes:val("notes")
+};
+ if(!customer.name)return;
+ if(id){
+ const index=data.customers.findIndex(c=>c.id===id);
+ if(index>=0)data.customers[index]=customer;
+ }else data.customers.push(customer);
+ save();
+ resetForm();
+ document.getElementById("message").textContent="Müşteri kaydedildi.";
+});
+function editCustomer(id){
+ const c=data.customers.find(x=>x.id===id);
+ if(!c)return;
+ document.getElementById("customerId").value=c.id;
+ document.getElementById("name").value=c.name;
+ document.getElementById("phone").value=c.phone;
+ document.getElementById("city").value=c.city;
+ document.getElementById("contact").value=c.contact;
+ document.getElementById("address").value=c.address;
+ document.getElementById("notes").value=c.notes;
+ document.getElementById("formTitle").textContent="✏️ Müşteriyi Düzenle";
+ window.scrollTo({top:0,behavior:"smooth"});
+}
+function deleteCustomer(id){
+ if(!confirm("Müşteriyi ve bu müşteriye ait işlem kayıtlarını silmek istiyor musun?"))return;
+ data.customers=data.customers.filter(c=>c.id!==id);
+ data.transactions=data.transactions.filter(t=>t.customerId!==id);
+ save();
+}
+function addTransaction(){
+ const customerId=document.getElementById("transactionCustomer").value;
+ const type=document.getElementById("transactionType").value;
+ const amount=Number(document.getElementById("amount").value);
+ const description=document.getElementById("description").value.trim();
+ if(!customerId||!amount||amount<=0){
+ alert("Lütfen müşteri seç ve geçerli bir tutar gir.");
+ return;
+ }
+ data.transactions.unshift({
+ id:String(Date.now()),customerId,type,amount,description,
+ date:new Date().toISOString()
+ });
+ document.getElementById("amount").value="";
+ document.getElementById("description").value="";
+ save();
+ alert("İşlem kaydedildi.");
+}
+function render(){
+ const q=document.getElementById("search").value.toLocaleLowerCase("tr-TR");
+ const list=data.customers.filter(c=>
+ (c.name+" "+c.phone+" "+c.city).toLocaleLowerCase("tr-TR").includes(q));
+ document.getElementById("count").textContent=data.customers.length;
+ const totalSales=data.transactions.filter(t=>t.type==="sale").reduce((s,t)=>s+Number(t.amount),0);
+ const totalBalance=data.customers.reduce((s,c)=>s+balance(c.id),0);
+ document.getElementById("sales").textContent=money(totalSales);
+ document.getElementById("debt").textContent=money(totalBalance);
+ document.getElementById("customerList").innerHTML=list.length?list.map(c=>{
+ const b=balance(c.id);
+ return `<div class="customer">
+ <h3>${escapeHTML(c.name)}</h3>
+ <div class="muted">☎ ${escapeHTML(c.phone||"Telefon yok")}<br>📍 ${escapeHTML(c.city||"Şehir yok")}<br>👤 ${escapeHTML(c.contact||"Yetkili belirtilmemiş")}<br>${escapeHTML(c.address||"")}</div>
+ <p class="balance ${b<0?"negative":""}">Bakiye: ${money(b)}</p>
+ <div class="muted">${escapeHTML(c.notes||"")}</div>
+ <div class="actions">
+ <button onclick="editCustomer('${c.id}')">Düzenle</button>
+ <button class="red" onclick="deleteCustomer('${c.id}')">Sil</button>
+ <button class="green" onclick="selectCustomer('${c.id}')">İşlem Ekle</button>
+ </div></div>`;
+ }).join(""):'<p class="muted">Henüz müşteri kaydı yok.</p>';
+ const select=document.getElementById("transactionCustomer");
+ const selected=select.value;
+ select.innerHTML='<option value="">Müşteri seçin</option>'+data.customers.map(c=>
+ `<option value="${c.id}">${escapeHTML(c.name)}</option>`).join("");
+ if(data.customers.some(c=>c.id===selected))select.value=selected;
+ document.getElementById("transactions").innerHTML=data.transactions.length?
+ data.transactions.slice(0,30).map(t=>{
+ const c=data.customers.find(x=>x.id===t.customerId);
+ return `<div class="customer"><strong>${escapeHTML(c?.name||"Silinmiş müşteri")}</strong>
+ <div class="muted">${new Date(t.date).toLocaleString("tr-TR")} · ${t.type==="sale"?"Satış":"Tahsilat"}</div>
+ <strong>${money(t.amount)}</strong> · ${escapeHTML(t.description||"Açıklama yok")}
+ <button class="red" onclick="deleteTransaction('${t.id}')">Sil</button></div>`;
+ }).join(""):'<p class="muted">Henüz işlem kaydı yok.</p>';
+}
+function selectCustomer(id){
+ document.getElementById("transactionCustomer").value=id;
+ document.getElementById("transactionCustomer").scrollIntoView({behavior:"smooth"});
+}
+function deleteTransaction(id){
+ if(!confirm("Bu işlemi silmek istiyor musun?"))return;
+ data.transactions=data.transactions.filter(t=>t.id!==id);
+ save();
+}
+function escapeHTML(value){
+ return String(value??"").replace(/[&<>"']/g,c=>({
+ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+ })[c]);
+}
+function backup(){
+ const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"});
+ const a=document.createElement("a");
+ a.href=URL.createObjectURL(blob);
+ a.download="sari-ambalaj-yedek.json";
+ a.click();
+ URL.revokeObjectURL(a.href);
+}
+function restore(event){
+ const file=event.target.files[0];
+ if(!file)return;
+ const reader=new FileReader();
+ reader.onload=()=>{
+ try{
+ const d=JSON.parse(reader.result);
+ if(!Array.isArray(d.customers)||!Array.isArray(d.transactions))throw Error();
+ if(!confirm("Mevcut kayıtların yerine yedek yüklenecek. Devam edilsin mi?"))return;
+ data=d;save();alert("Yedek geri yüklendi.");
+ }catch(e){alert("Yedek dosyası geçerli değil.");}
+ };
+ reader.readAsText(file);
+ event.target.value="";
+}
+render();
+</script>
+</body>
+</html>
