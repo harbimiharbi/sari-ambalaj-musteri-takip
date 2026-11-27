@@ -96,12 +96,14 @@ th{background:#f7f9fc}
 <select id="transactionCustomer"><option value="">Müşteri seçin</option></select>
 <div class="grid">
 <div><label>İşlem Türü</label>
-<select id="transactionType">
-<option value="sale">Satış (Borç)</option>
+<select id="transactionType" onchange="saleMode(true)">
+<option value="sale">Ürün Satışı (Stoklu)</option>
+<option value="manual">Stoksuz Satış (Borç)</option>
 <option value="payment">Tahsilat (Ödeme)</option>
 </select></div>
 <div><label>Tutar (₺)</label><input id="amount" type="number" min="0.01" step="0.01" placeholder="0.00"></div>
 </div>
+<div id="saleFields"><label>Ürün</label><select id="saleProduct" onchange="saleMode(true)"></select><p id="saleStock" class="muted"></p><div class="grid"><div><label>Miktar</label><input id="saleQty" type="number" min="0.001" step="0.001" oninput="saleMode(false)"></div><div><label>Birim satış fiyatı (₺)</label><input id="salePrice" type="number" min="0.01" step="0.01" oninput="saleMode(false)"></div></div></div>
 <label>Açıklama</label><input id="description" placeholder="Örn. Pet kap siparişi">
 <button class="dark" onclick="addTransaction()">İşlemi Kaydet</button>
 </section>
@@ -199,31 +201,43 @@ function editCustomer(id){
  window.scrollTo({top:0,behavior:"smooth"});
 }
 function deleteCustomer(id){
- if(!confirm("Müşteriyi ve bu müşteriye ait işlem kayıtlarını silmek istiyor musun?"))return;
+ if(!confirm("Müşteri ve işlemleri silinsin mi? Bağlı satışlar stoğa geri döner."))return;
+ const ids=new Set(data.transactions.filter(t=>t.customerId===id).map(t=>t.id));
+ data.stockMoves=data.stockMoves.filter(m=>!ids.has(m.transactionId));
  data.customers=data.customers.filter(c=>c.id!==id);
  data.transactions=data.transactions.filter(t=>t.customerId!==id);
  save();
 }
+function saleMode(reset){
+ const linked=el('transactionType').value==='sale', p=data.products.find(p=>p.id===el('saleProduct').value);
+ el('saleFields').hidden=!linked; el('amount').readOnly=linked;
+ if(!linked){if(reset)el('amount').value='';return;}
+ if(reset)el('salePrice').value=p?p.price:'';
+ el('saleStock').textContent=p?'Mevcut stok: '+qty(p.id)+' '+p.unit:'Ürün seçin';
+ const n=Number(el('saleQty').value)*Number(el('salePrice').value);
+ el('amount').value=Number.isFinite(n)&&n>0?n.toFixed(2):'';
+}
+function refreshSaleProducts(){const sel=el('saleProduct'),prev=sel.value;sel.replaceChildren(new Option('Ürün seçin',''));for(const p of data.products)sel.add(new Option(p.name+' ('+p.unit+')',p.id));sel.value=data.products.some(p=>p.id===prev)?prev:'';saleMode(sel.value!==prev);}
 function addTransaction(){
- const customerId=document.getElementById("transactionCustomer").value;
- const type=document.getElementById("transactionType").value;
- const amount=Number(document.getElementById("amount").value);
- const description=document.getElementById("description").value.trim();
- if(!customerId||!amount||amount<=0){
- alert("Lütfen müşteri seç ve geçerli bir tutar gir.");
- return;
+ const customerId=el('transactionCustomer').value, mode=el('transactionType').value;
+ if(!data.customers.some(c=>c.id===customerId)){alert('Müşteri seçin.');return;}
+ const id=uid(),date=new Date().toISOString();let description=el('description').value.trim(),amount=Number(el('amount').value),details={};
+ if(mode==='sale'){
+ const p=data.products.find(p=>p.id===el('saleProduct').value), q=Number(el('saleQty').value), price=Number(el('salePrice').value);
+ if(!p||!Number.isFinite(q)||q<=0||Math.abs(q*1000-Math.round(q*1000))>1e-7||!Number.isFinite(price)||price<=0||Math.abs(price*100-Math.round(price*100))>1e-7){alert('Geçerli ürün, miktar ve fiyat girin.');return;}
+ if(q>qty(p.id)){alert('Yetersiz stok.');return;}
+ amount=Math.round(q*price*100)/100; if(!Number.isFinite(amount)||amount<=0){alert('Geçersiz tutar.');return;}
+ details={productId:p.id,quantity:q,unit:p.unit,unitPrice:price,productName:p.name};
+ description=p.name+' — '+q+' '+p.unit+' × '+money(price)+(description?' — '+description:'');
  }
- data.transactions.unshift({
- id:String(Date.now()),customerId,type,amount,description,
- date:new Date().toISOString()
- });
- document.getElementById("amount").value="";
- document.getElementById("description").value="";
- save();
- alert("İşlem kaydedildi.");
+ if(!Number.isFinite(amount)||amount<=0){alert('Geçerli tutar girin.');return;}
+ data.transactions.unshift({id,customerId,type:mode==='payment'?'payment':'sale',amount,description,date,...details});
+ if(details.productId)data.stockMoves.unshift({id:uid(),productId:details.productId,type:'out',qty:details.quantity,note:'Satış: '+description,date,transactionId:id});
+ el('amount').value='';el('description').value='';el('saleQty').value='';save();alert('İşlem kaydedildi.');
 }
 function render(){
  renderStock();
+ refreshSaleProducts();
  const q=document.getElementById("search").value.toLocaleLowerCase("tr-TR");
  const list=data.customers.filter(c=>
  (c.name+" "+c.phone+" "+c.city).toLocaleLowerCase("tr-TR").includes(q));
@@ -265,7 +279,8 @@ function selectCustomer(id){
  document.getElementById("transactionCustomer").scrollIntoView({behavior:"smooth"});
 }
 function deleteTransaction(id){
- if(!confirm("Bu işlemi silmek istiyor musun?"))return;
+ if(!confirm("Bu işlem silinsin mi? Stoklu satış ise ürün stoğa geri döner."))return;
+ data.stockMoves=data.stockMoves.filter(m=>m.transactionId!==id);
  data.transactions=data.transactions.filter(t=>t.id!==id);
  save();
 }
